@@ -59,7 +59,11 @@ def remove_duplicate_layouts(style: CslStyle) -> Generator[Message, None, None]:
     """
     for tag in ["bibliography", "citation"]:
         elem = style.find(f"cs:{tag}", ns)
-        assert elem is not None
+        if elem is None:
+            # <citation> must appear, but <bibliography> is optional.
+            assert tag != "citation"
+            continue
+
         for layout in elem.findall("cs:layout", ns):
             if (lang := layout.get("locale")) is not None:
                 elem.remove(layout)
@@ -308,7 +312,11 @@ def fill_empty_layouts(
     """
     for tag in ["bibliography", "citation"]:
         elem = style.find(f"cs:{tag}", ns)
-        assert elem is not None
+        if elem is None:
+            # <citation> must appear, but <bibliography> is optional.
+            assert tag != "citation"
+            continue
+
         for layout in elem.findall("cs:layout", ns):
             if len(layout) == 0:
                 ET.SubElement(layout, "text", {"value": ""})
