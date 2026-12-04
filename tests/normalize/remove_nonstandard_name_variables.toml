@@ -1,0 +1,107 @@
+input_error = 'CSL file malformed: Custom("data did not match any variant of untagged enum Term")'
+
+normalizations = [
+  'Removed the term commenter (评批). [Discard CSL-M extension]',
+  'Removed a reference to the name variable `commenter` in a macro (author-zh). [Discard CSL-M extension]',
+  'Removed a reference to the name variable `commenter` in a macro (author-zh). [Discard CSL-M extension]',
+]
+
+# Adapted from https://github.com/zotero-chinese/styles/blob/f5a3654c/src/红楼梦学刊/红楼梦学刊.csl
+input_csl = '''
+<?xml version='1.0' encoding='utf-8'?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.0" default-locale="en-US">
+  <info>
+    <id/>
+    <title/>
+  </info>
+  <locale xml:lang="en">
+    <terms>
+      <term name="thesis">doctoral dissertation</term>
+    </terms>
+  </locale>
+  <locale xml:lang="zh">
+    <terms>
+      <term name="thesis">博士学位论文</term>
+      <term name="author" form="short">著</term>
+      <term name="original-author" form="short">原著</term>
+      <term name="compiler" form="short">整理</term>
+      <term name="commenter" form="short">评批</term>
+    </terms>
+  </locale>
+  <macro name="author-zh">
+    <choose>
+      <if variable="translator">
+        <names variable="author" delimiter="，">
+          <name delimiter="、"/>
+          <label form="short"/>
+          <substitute>
+            <names variable="editor"/>
+            <names variable="original-author compiler commenter"/>
+          </substitute>
+        </names>
+      </if>
+      <else>
+        <names variable="author">
+          <name delimiter="、"/>
+          <substitute>
+            <names variable="editor">
+              <name delimiter="、"/>
+              <label form="short"/>
+            </names>
+            <names variable="original-author compiler commenter" delimiter="，">
+              <name delimiter="、"/>
+              <label form="short"/>
+            </names>
+          </substitute>
+        </names>
+      </else>
+    </choose>
+  </macro>
+  <citation>
+    <layout>
+      <text value="irrelevant"/>
+    </layout>
+  </citation>
+  <bibliography>
+    <layout>
+      <text value="irrelevant"/>
+    </layout>
+  </bibliography>
+</style>'''
+
+diff = '''
+--- Original
+
++++ Sanitized
+
+@@ -15,8 +15,7 @@
+
+       <term name="author" form="short">著</term>
+       <term name="original-author" form="short">原著</term>
+       <term name="compiler" form="short">整理</term>
+-      <term name="commenter" form="short">评批</term>
+-    </terms>
++      </terms>
+   </locale>
+   <macro name="author-zh">
+     <choose>
+@@ -26,7 +25,7 @@
+
+           <label form="short"/>
+           <substitute>
+             <names variable="editor"/>
+-            <names variable="original-author compiler commenter"/>
++            <names variable="original-author compiler"/>
+           </substitute>
+         </names>
+       </if>
+@@ -38,7 +37,7 @@
+
+               <name delimiter="、"/>
+               <label form="short"/>
+             </names>
+-            <names variable="original-author compiler commenter" delimiter="，">
++            <names variable="original-author compiler" delimiter="，">
+               <name delimiter="、"/>
+               <label form="short"/>
+             </names>'''

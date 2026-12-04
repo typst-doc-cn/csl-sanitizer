@@ -42,6 +42,9 @@ def normalize_csl(style: CslStyle) -> Generator[Message, None, None]:
     yield from replace_nonstandard_original_variables(style)
     yield from remove_nonstandard_variables(style)
 
+    # Fix "data did not match any variant of untagged enum Term" and "unknown variant `…`, expected one of `author`, `chair`, `collection-editor`, `compiler`, `composer`, `container-author`, `contributor`, `curator`, `director`, `editor`, `editorial-director`, `editor-translator`, `editortranslator`, `executive-producer`, `guest`, `host`, `illustrator`, `interviewer`, `narrator`, `organizer`, `original-author`, `performer`, `producer`, `recipient`, `reviewed-author`, `script-writer`, `series-creator`, `translator`"
+    yield from remove_nonstandard_name_variables(style)
+
     # Fix "missing field `$value`"
     yield from drop_empty_else_branches(style)
     yield from drop_empty_groups(style)
@@ -59,7 +62,11 @@ def remove_duplicate_layouts(style: CslStyle) -> Generator[Message, None, None]:
     """
     for tag in ["bibliography", "citation"]:
         elem = style.find(f"cs:{tag}", ns)
-        assert elem is not None
+        if elem is None:
+            # <citation> must appear, but <bibliography> is optional.
+            assert tag != "citation"
+            continue
+
         for layout in elem.findall("cs:layout", ns):
             if (lang := layout.get("locale")) is not None:
                 elem.remove(layout)
@@ -176,6 +183,8 @@ def remove_nonstandard_variables(
 ) -> Generator[Message, None, None]:
     """Remove non-standard variables like `nationality`.
 
+    Date and name variables are not covered here.
+
     They are zotero-chinese conventions.
     - `dynasty` and `nationality`
       https://github.com/zotero-chinese/csl-m-schema-rng/blob/31461c910231fc0749044bae9780e5a69f734558/patches/csl-schema.patch#L50-L52
@@ -211,6 +220,11 @@ def remove_nonstandard_variables(
                 f"Cannot handle complex `<choose>` structures in the macro {macro.get('name')} yet."
             )
 
+            if choose and choose[0].tag is ET.Comment:
+                # Remove the comment for the `<if>`.
+                assert choose[0].text and choose[0].text.strip() == "扩展：CSTR"
+                choose.remove(choose[0])
+
             match len(choose):
                 case 2:
                     # For `<choose>` with only `<if>` and `<else>`, move the `<else>` branch up.
@@ -227,6 +241,38 @@ def remove_nonstandard_variables(
                     yield f"Removed a reference to the variable `CSTR` and its wrapping tags in a macro ({macro.get('name')}). {Kind.Discard_zotero_chinese}"
                 case _:
                     raise not_implemented
+
+
+def remove_nonstandard_name_variables(
+    style: CslStyle,
+) -> Generator[Message, None, None]:
+    """Remove the non-standard name variable `commenter` and the corresponding `<term>`.
+
+    This is specified in the CSL-M extension.
+    https://citeproc-js.readthedocs.io/en/latest/csl-m/index.html#commenter-extension
+    """
+    var = "commenter"
+
+    # Remove `<term name="commenter">`.
+    for terms in style.findall(".//cs:term[@name='commenter']/..", ns):
+        term = terms.find("cs:term[@name='commenter']", ns)
+        assert term is not None
+
+        terms.remove(term)
+        yield f"Removed the term {var} ({term.text}). {Kind.Discard_CSL_M}"
+
+    # Remove it from `<names>`.
+    for macro in style.findall("cs:macro", ns):
+        for names in macro.findall(
+            f".//cs:names[@variable='original-author compiler {var}']", ns
+        ):
+            raw = names.get("variable")
+            assert raw is not None
+
+            rest_vars = " ".join(v for v in raw.split() if v != var)
+            assert rest_vars
+            names.set("variable", rest_vars)
+            yield f"Removed a reference to the name variable `{var}` in a macro ({macro.get('name')}). {Kind.Discard_CSL_M}"
 
 
 def fix_deprecated_term_unpublished(
@@ -308,7 +354,11 @@ def fill_empty_layouts(
     """
     for tag in ["bibliography", "citation"]:
         elem = style.find(f"cs:{tag}", ns)
-        assert elem is not None
+        if elem is None:
+            # <citation> must appear, but <bibliography> is optional.
+            assert tag != "citation"
+            continue
+
         for layout in elem.findall("cs:layout", ns):
             if len(layout) == 0:
                 ET.SubElement(layout, "text", {"value": ""})
