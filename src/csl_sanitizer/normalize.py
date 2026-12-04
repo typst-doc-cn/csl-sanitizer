@@ -215,6 +215,11 @@ def remove_nonstandard_variables(
                 f"Cannot handle complex `<choose>` structures in the macro {macro.get('name')} yet."
             )
 
+            if choose and choose[0].tag is ET.Comment:
+                # Remove the comment for the `<if>`.
+                assert choose[0].text and choose[0].text.strip() == "扩展：CSTR"
+                choose.remove(choose[0])
+
             match len(choose):
                 case 2:
                     # For `<choose>` with only `<if>` and `<else>`, move the `<else>` branch up.

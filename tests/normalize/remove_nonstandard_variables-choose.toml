@@ -2,6 +2,7 @@ input_error = 'CSL file malformed: Custom("data did not match any variant of unt
 
 normalizations = [
   'Removed a reference to the variable `CSTR` in a macro (entry-type-id). [Discard zotero-chinese convention]',
+  'Removed a reference to the variable `CSTR` and its wrapping tags in a macro (access-old). [Discard zotero-chinese convention]',
   'Removed a reference to the variable `CSTR` and its wrapping tags in a macro (access). [Discard zotero-chinese convention]',
   'Removed a reference to the variable `CSTR` in a macro (access-url). [Discard zotero-chinese convention]',
 ]
@@ -9,6 +10,7 @@ normalizations = [
 # Adapted from:
 # - https://github.com/zotero-chinese/styles/blob/0e0ad91/src/GB-T-7714—2025（顺序编码，双语）/GB-T-7714—2025（顺序编码，双语）.csl
 # - https://github.com/zotero-chinese/styles/blob/cf56b11/src/GB-T-7714—2025（注释，双语，无URL，无DOI，重复引用不省略）/GB-T-7714—2025（注释，双语，无URL，无DOI，重复引用不省略）.csl
+# - https://github.com/zotero-chinese/styles/blob/3e7d63b3/src/GB-T-7714—2025（顺序编码，双语）/GB-T-7714—2025（顺序编码，双语）.csl
 input_csl = '''
 <?xml version='1.0' encoding='utf-8'?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
@@ -32,11 +34,26 @@ input_csl = '''
     </choose>
   </macro>
   <!-- 7.8 获取和访问路径 7.9 永久标识符 -->
-  <macro name="access">
+  <!-- 上游用过两种注释样式。早期注释在`<choose>`各分支内部，后来为应用 citation-style-language/formatter，把注释移到了分支之间 -->
+  <macro name="access-old">
     <group delimiter=". ">
       <text variable="URL"/>
       <choose>
         <if variable="CSTR"> <!-- 扩展：CSTR -->
+          <text variable="CSTR" prefix="CSTR:"/>
+        </if>
+        <else>
+          <text variable="DOI" prefix="DOI:"/>
+        </else>
+      </choose>
+    </group>
+  </macro>
+  <macro name="access">
+    <group delimiter=". ">
+      <text variable="URL"/>
+      <choose>
+        <!-- 扩展：CSTR -->
+        <if variable="CSTR">
           <text variable="CSTR" prefix="CSTR:"/>
         </if>
         <else>
@@ -85,13 +102,29 @@ diff = '''
          <text value="EB"/>
        </else-if>
        <else>
-@@ -23,24 +23,14 @@
+@@ -24,38 +24,20 @@
 
-   <macro name="access">
+   <macro name="access-old">
      <group delimiter=". ">
        <text variable="URL"/>
 -      <choose>
 -        <if variable="CSTR"> <!-- 扩展：CSTR -->
+-          <text variable="CSTR" prefix="CSTR:"/>
+-        </if>
+-        <else>
+-          <text variable="DOI" prefix="DOI:"/>
+-        </else>
+-      </choose>
+-    </group>
++      <text variable="DOI" prefix="DOI:"/>
++        </group>
+   </macro>
+   <macro name="access">
+     <group delimiter=". ">
+       <text variable="URL"/>
+-      <choose>
+-        <!-- 扩展：CSTR -->
+-        <if variable="CSTR">
 -          <text variable="CSTR" prefix="CSTR:"/>
 -        </if>
 -        <else>
